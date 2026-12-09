@@ -178,6 +178,9 @@
      compter() note une page virtuelle « /demande/… » : visible dans l'onglet Pages du tableau de bord. */
   var mesure = false;
   function compter(chemin) {
+    /* même demande pour l'onglet Trafic du CRM Kobedy (kobedy-live.js) */
+    var genre = /^demande\/(whatsapp|formulaire|appel)$/.exec(chemin);
+    if (genre) document.dispatchEvent(new CustomEvent('kobedy:track', { detail: { kind: genre[1] } }));
     if (!mesure || !window.va) return;
     window.va('pageview', { path: '/' + chemin + (provenance ? '/' + provenance.toLowerCase() : '') });
   }
@@ -212,6 +215,17 @@
     setMenu(false);
     return true;
   }
+  /* numéro WhatsApp changé depuis le CRM : tous les liens et le formulaire suivent ; champ vide = numéro d'origine */
+  var waOrigine = waBase.replace(/\D/g, '');
+  document.addEventListener('kobedy:applied', function (e) {
+    if (!waOrigine || !e.detail || !('contact.whatsapp' in e.detail)) return;
+    var n = String(e.detail['contact.whatsapp'] || '').replace(/\D/g, '');
+    if (n.length < 9) n = waOrigine;
+    if (waBase === 'https://wa.me/' + n) return;
+    waBase = 'https://wa.me/' + n;
+    [].forEach.call(document.querySelectorAll('a[href^="https://wa.me/"]'), function (a) { a.href = a.href.replace(/wa\.me\/\d+/, 'wa.me/' + n); });
+    [].forEach.call(document.querySelectorAll('form[data-wa]'), function (f) { f.setAttribute('data-wa', n); });
+  });
   function versWa(a) { return !!waBase && a.href.split('?')[0] === waBase; }
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !e.target.closest) return;
